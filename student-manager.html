@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Manager</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    background: #f4f6f8;
+    margin: 0;
+    padding: 20px;
+    color: #222;
+  }
+  h1 { text-align: center; color: #2c3e50; }
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  .card {
+    background: #fff;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+  }
+  .card h2 {
+    margin-top: 0;
+    font-size: 18px;
+    color: #34495e;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 8px;
+  }
+  label {
+    display: block;
+    margin-top: 10px;
+    font-size: 14px;
+    font-weight: bold;
+  }
+  input[type="text"], input[type="number"] {
+    width: 100%;
+    padding: 8px;
+    margin-top: 4px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 14px;
+  }
+  button {
+    margin-top: 14px;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 4px;
+    background: #2980b9;
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+    margin-right: 8px;
+  }
+  button:hover { background: #1f6391; }
+  button.danger { background: #c0392b; }
+  button.danger:hover { background: #922b21; }
+  button.secondary { background: #7f8c8d; }
+  button.secondary:hover { background: #626e6f; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+  }
+  th, td {
+    padding: 8px;
+    border-bottom: 1px solid #eee;
+    text-align: left;
+    font-size: 14px;
+  }
+  th { background: #ecf0f1; }
+  tr:hover { background: #f9f9f9; }
+
+  .row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .row > div { flex: 1; min-width: 200px; }
+
+  .actions button {
+    padding: 4px 8px;
+    font-size: 12px;
+    margin-right: 4px;
+  }
+
+  .stats {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .stat-box {
+    background: #ecf6fc;
+    border: 1px solid #d0e6f5;
+    border-radius: 6px;
+    padding: 12px 16px;
+    flex: 1;
+    min-width: 180px;
+  }
+  .stat-box span { display: block; font-size: 12px; color: #555; }
+  .stat-box strong { font-size: 18px; color: #2c3e50; }
+
+  #message {
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 4px;
+    font-size: 14px;
+    display: none;
+  }
+  #message.error { background: #fdecea; color: #c0392b; display: block; }
+  #message.success { background: #eafaf1; color: #1e8449; display: block; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Student Manager</h1>
+
+  <!-- Add Student -->
+  <div class="card">
+    <h2>Add Student</h2>
+    <div class="row">
+      <div>
+        <label for="studentId">ID</label>
+        <input type="number" id="studentId" placeholder="e.g. 1">
+      </div>
+      <div>
+        <label for="studentName">Name</label>
+        <input type="text" id="studentName" placeholder="e.g. Thabo Mokoena">
+      </div>
+      <div>
+        <label for="studentMarks">Marks (comma-separated)</label>
+        <input type="text" id="studentMarks" placeholder="e.g. 80, 65, 90">
+      </div>
+    </div>
+    <button onclick="handleAddStudent()">Add Student</button>
+    <div id="message"></div>
+  </div>
+
+  <!-- Class Stats -->
+  <div class="card">
+    <h2>Class Overview</h2>
+    <div class="stats">
+      <div class="stat-box">
+        <span>Class Average</span>
+        <strong id="classAverage">-</strong>
+      </div>
+      <div class="stat-box">
+        <span>Top Student</span>
+        <strong id="topStudent">-</strong>
+      </div>
+      <div class="stat-box">
+        <span>Total Students</span>
+        <strong id="totalStudents">0</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Student List -->
+  <div class="card">
+    <h2>Students</h2>
+    <table id="studentTable">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Marks</th>
+          <th>Average</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="studentTableBody">
+        <!-- rows inserted by JS -->
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  /* ==========================================================
+     StudentManager class
+     Manages an in-memory array of student records.
+     Student shape: { id: Number, name: String, marks: [Number] }
+     ========================================================== */
+  class StudentManager {
+    constructor() {
+      this.students = [];
+    }
+
+    // Add a new student. Throws if the id already exists.
+    addStudent(student) {
+      if (this.students.some(s => s.id === student.id)) {
+        throw new Error(`A student with ID ${student.id} already exists.`);
+      }
+      this.students.push(student);
+      return student;
+    }
+
+    // Remove a student by id. Returns true if removed, false if not found.
+    removeStudent(id) {
+      const before = this.students.length;
+      this.students = this.students.filter(s => s.id !== id);
+      return this.students.length < before;
+    }
+
+    // Replace a student's marks array.
+    updateMarks(id, marks) {
+      const student = this._findStudent(id);
+      student.marks = marks;
+      return student;
+    }
+
+    // Return the average mark for a given student.
+    getAverage(id) {
+      const student = this._findStudent(id);
+      if (!student.marks || student.marks.length === 0) return 0;
+      const total = student.marks.reduce((sum, m) => sum + m, 0);
+      return total / student.marks.length;
+    }
+
+    // Return the student object with the highest average mark.
+    getTopStudent() {
+      if (this.students.length === 0) return null;
+      let top = this.students[0];
+      let topAvg = this.getAverage(top.id);
+      for (const s of this.students) {
+        const avg = this.getAverage(s.id);
+        if (avg > topAvg) {
+          top = s;
+          topAvg = avg;
+        }
+      }
+      return top;
+    }
+
+    // Return all students currently stored.
+    listStudents() {
+      return this.students;
+    }
+
+    // Return the average mark across the entire class.
+    getClassAverage() {
+      if (this.students.length === 0) return 0;
+      const total = this.students.reduce((sum, s) => sum + this.getAverage(s.id), 0);
+      return total / this.students.length;
+    }
+
+    // Internal helper - find a student or throw if not found.
+    _findStudent(id) {
+      const student = this.students.find(s => s.id === id);
+      if (!student) {
+        throw new Error(`No student found with ID ${id}.`);
+      }
+      return student;
+    }
+  }
+
+  /* ==========================================================
+     UI wiring
+     ========================================================== */
+  const manager = new StudentManager();
+
+  function showMessage(text, type) {
+    const el = document.getElementById('message');
+    el.textContent = text;
+    el.className = type; // 'success' or 'error'
+    setTimeout(() => { el.className = ''; el.textContent = ''; }, 3500);
+  }
+
+  function parseMarks(input) {
+    if (!input.trim()) return [];
+    return input.split(',')
+      .map(m => Number(m.trim()))
+      .filter(m => !isNaN(m));
+  }
+
+  function handleAddStudent() {
+    const idInput = document.getElementById('studentId');
+    const nameInput = document.getElementById('studentName');
+    const marksInput = document.getElementById('studentMarks');
+
+    const id = Number(idInput.value);
+    const name = nameInput.value.trim();
+    const marks = parseMarks(marksInput.value);
+
+    if (!idInput.value || isNaN(id)) {
+      showMessage('Please enter a valid numeric ID.', 'error');
+      return;
+    }
+    if (!name) {
+      showMessage('Please enter a student name.', 'error');
+      return;
+    }
+
+    try {
+      manager.addStudent({ id, name, marks });
+      showMessage(`Student "${name}" added successfully.`, 'success');
+      idInput.value = '';
+      nameInput.value = '';
+      marksInput.value = '';
+      render();
+    } catch (err) {
+      showMessage(err.message, 'error');
+    }
+  }
+
+  function handleRemoveStudent(id) {
+    if (!confirm('Remove this student?')) return;
+    manager.removeStudent(id);
+    showMessage('Student removed.', 'success');
+    render();
+  }
+
+  function handleEditMarks(id) {
+    const student = manager.listStudents().find(s => s.id === id);
+    if (!student) return;
+    const newMarksStr = prompt(`Enter new marks for ${student.name} (comma-separated):`, student.marks.join(', '));
+    if (newMarksStr === null) return; // cancelled
+    const newMarks = parseMarks(newMarksStr);
+    manager.updateMarks(id, newMarks);
+    showMessage(`Marks updated for ${student.name}.`, 'success');
+    render();
+  }
+
+  function render() {
+    const tbody = document.getElementById('studentTableBody');
+    tbody.innerHTML = '';
+
+    const students = manager.listStudents();
+
+    students.forEach(s => {
+      const avg = manager.getAverage(s.id).toFixed(2);
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td>${s.id}</td>
+        <td>${s.name}</td>
+        <td>${s.marks.join(', ') || '-'}</td>
+        <td>${avg}</td>
+        <td class="actions">
+          <button class="secondary" onclick="handleEditMarks(${s.id})">Edit Marks</button>
+          <button class="danger" onclick="handleRemoveStudent(${s.id})">Remove</button>
+        </td>
+      `;
+      tbody.appendChild(row);
+    });
+
+    document.getElementById('totalStudents').textContent = students.length;
+    document.getElementById('classAverage').textContent =
+      students.length ? manager.getClassAverage().toFixed(2) : '-';
+
+    const top = manager.getTopStudent();
+    document.getElementById('topStudent').textContent =
+      top ? `${top.name} (${manager.getAverage(top.id).toFixed(2)})` : '-';
+  }
+
+  // Seed with a couple of example students so the app isn't empty on load.
+  manager.addStudent({ id: 1, name: 'Thabo Mokoena', marks: [78, 82, 91] });
+  manager.addStudent({ id: 2, name: 'Lerato Nkosi', marks: [65, 70, 60] });
+
+  render();
+</script>
+</body>
+</html>
